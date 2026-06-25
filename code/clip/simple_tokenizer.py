@@ -3,13 +3,28 @@ import html
 import os
 from functools import lru_cache
 
-import ftfy
-import regex as re
+try:
+    import ftfy
+except ImportError:
+    class _FtfyFallback:
+        @staticmethod
+        def fix_text(text):
+            return text
+
+    ftfy = _FtfyFallback()
+
+try:
+    import regex as re
+except ImportError:
+    import re
 
 
 @lru_cache()
 def default_bpe():
-    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "bpe_simple_vocab_16e6.txt.gz")
+    base = os.path.dirname(os.path.abspath(__file__))
+    gz_path = os.path.join(base, "bpe_simple_vocab_16e6.txt.gz")
+    txt_path = os.path.join(base, "bpe_simple_vocab_16e6.txt")
+    return gz_path if os.path.isfile(gz_path) else txt_path
 
 
 @lru_cache()
@@ -63,7 +78,10 @@ class SimpleTokenizer(object):
     def __init__(self, bpe_path: str = default_bpe()):
         self.byte_encoder = bytes_to_unicode()
         self.byte_decoder = {v: k for k, v in self.byte_encoder.items()}
-        merges = gzip.open(bpe_path).read().decode("utf-8").split('\n')
+        if bpe_path.endswith(".gz"):
+            merges = gzip.open(bpe_path).read().decode("utf-8").split('\n')
+        else:
+            merges = open(bpe_path, encoding="utf-8").read().split('\n')
         merges = merges[1:49152-256-2+1]
         merges = [tuple(merge.split()) for merge in merges]
         vocab = list(bytes_to_unicode().values())
@@ -75,7 +93,10 @@ class SimpleTokenizer(object):
         self.decoder = {v: k for k, v in self.encoder.items()}
         self.bpe_ranks = dict(zip(merges, range(len(merges))))
         self.cache = {'<|startoftext|>': '<|startoftext|>', '<|endoftext|>': '<|endoftext|>'}
-        self.pat = re.compile(r"""<\|startoftext\|>|<\|endoftext\|>|'s|'t|'re|'ve|'m|'ll|'d|[\p{L}]+|[\p{N}]|[^\s\p{L}\p{N}]+""", re.IGNORECASE)
+        try:
+            self.pat = re.compile(r"""<\|startoftext\|>|<\|endoftext\|>|'s|'t|'re|'ve|'m|'ll|'d|[\p{L}]+|[\p{N}]|[^\s\p{L}\p{N}]+""", re.IGNORECASE)
+        except Exception:
+            self.pat = re.compile(r"""<\|startoftext\|>|<\|endoftext\|>|'s|'t|'re|'ve|'m|'ll|'d|[A-Za-z]+|[0-9]|[^\sA-Za-z0-9]+""", re.IGNORECASE)
 
     def bpe(self, token):
         if token in self.cache:

@@ -1,0 +1,18 @@
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Local experiment assets. Keep large data/checkpoints outside git.
+data/
+datasets/
+checkpoints/
+models/
+runs/
+outputs/
+kaggle_package/
+*.zip
+*.pth
+*.pt
+*.pkl
